@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="refresh" content="3">
+    <title>AI IDS Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #1e1e2f; color: #fff; margin: 0; padding: 20px; }
+        h1 { text-align: center; color: #00e5ff; letter-spacing: 2px; }
+        .stats-container { display: flex; justify-content: space-between; margin-bottom: 30px; gap: 20px;}
+        .stat-box { background: #2a2a40; padding: 20px; border-radius: 10px; width: 33%; text-align: center; border-top: 4px solid #444; }
+        .danger { border-top-color: #ff4d4d; } .safe { border-top-color: #00e676; } .info { border-top-color: #00e5ff; }
+        .malicious-text { color: #ff4d4d; } .normal-text { color: #00e676; } .total-text { color: #00e5ff; }
+        table { width: 100%; border-collapse: collapse; background: #2a2a40; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #3f3f5a; }
+        th { background-color: #1a1a2e; color: #00e5ff; }
+        .badge { font-weight: bold; padding: 6px 12px; border-radius: 20px; font-size: 0.85em; }
+        .badge-malicious { background-color: rgba(255, 77, 77, 0.15); color: #ff4d4d; border: 1px solid #ff4d4d; }
+        .badge-normal { background-color: rgba(0, 230, 118, 0.15); color: #00e676; border: 1px solid #00e676; }
+        .muted { color: #b7b9d3; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h1>Intrusion Detection Dashboard</h1>
+    <div class="stats-container">
+        <div class="stat-box danger"><h3>Threats</h3><h2 class="malicious-text">{{ malicious }}</h2></div>
+        <div class="stat-box safe"><h3>Normal</h3><h2 class="normal-text">{{ normal }}</h2></div>
+        <div class="stat-box info"><h3>Total Scanned</h3><h2 class="total-text">{{ malicious + normal }}</h2></div>
+    </div>
+    <table>
+        <tr><th>ID</th><th>Time</th><th>Source</th><th>Dest</th><th>Port</th><th>Protocol</th><th>Status</th><th>Confidence</th><th>Reason</th></tr>
+        {% for alert in alerts %}
+        <tr>
+            <td>#{{ alert.id }}</td><td>{{ alert.timestamp }}</td><td>{{ alert.src_ip }}</td>
+            <td>{{ alert.dst_ip }}</td><td>{{ alert.dst_port }}</td><td>{{ alert.protocol }}</td>
+            <td>
+                {% if alert.status == 'Malicious' %}<span class="badge badge-malicious">Malicious</span>
+                {% else %}<span class="badge badge-normal">Normal</span>{% endif %}
+            </td>
+            <td>{{ alert.confidence }}%</td>
+            <td class="muted">{{ alert.alert_reason or '-' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>

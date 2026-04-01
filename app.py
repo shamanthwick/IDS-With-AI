@@ -48,7 +48,7 @@ def get_db_connection():
 def index():
     try:
         conn = get_db_connection()
-        alerts = conn.execute(
+        alert_rows = conn.execute(
             '''SELECT id, timestamp, src_ip, dst_ip, protocol, status, dst_port,
                       confidence, alert_reason
                FROM alerts
@@ -59,7 +59,9 @@ def index():
         total_normal = conn.execute('SELECT COUNT(*) FROM alerts WHERE status="Normal"').fetchone()[0]
         conn.close()
     except sqlite3.OperationalError:
-        alerts, total_malicious, total_normal = [], 0, 0
+        alert_rows, total_malicious, total_normal = [], 0, 0
+
+    alerts = [dict(row) for row in alert_rows]
 
     return render_template(
         'index.html',

@@ -18,8 +18,9 @@ db_queue = queue.Queue()
 # --- VERY Strict Scan Detection Settings ---
 SCAN_THRESHOLD = 50          # Need 50+ ports to be considered a scan (was 15)
 TIME_WINDOW = 5              # Seconds (shorter window = more accurate)
+BLOCK_TTL = 300              # Temporary suppression instead of permanent blocking
 connection_history = defaultdict(list)
-blocked_ips = set()
+blocked_ips = {}
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'ids_logs.db')
 
@@ -71,6 +72,24 @@ def capture_packets(packet):
             pass
 
 # --- Strict Rule-Based Detection ---
+def cleanup_tracking_state(current_time):
+    """Drop stale flow history and expired temporary blocks."""
+    expired_keys = []
+    for flow_key, events in connection_history.items():
+        recent_events = [event for event in events if current_time - event[0] < TIME_WINDOW]
+        if recent_events:
+            connection_history[flow_key] = recent_events
+        else:
+            expired_keys.append(flow_key)
+
+    for flow_key in expired_keys:
+        del connection_history[flow_key]
+
+    expired_blocks = [ip for ip, expiry in blocked_ips.items() if expiry <= current_time]
+    for ip in expired_blocks:
+        del blocked_ips[ip]
+
+
 def detect_attack(src_ip, dst_ip, dst_port, protocol, flags_info):
     """Only detect REAL attacks - extremely strict to avoid false positives."""
     global connection_history, blocked_ips
@@ -85,30 +104,34 @@ def detect_attack(src_ip, dst_ip, dst_port, protocol, flags_info):
         pass
     
     current_time = time.time()
-    
-    # Clean old entries
-    for ip in list(connection_history.keys()):
-        connection_history[ip] = [t for t in connection_history[ip] if current_time - t[0] < TIME_WINDOW]
-        if not connection_history[ip]:
-            del connection_history[ip]
-    
-    # Track this connection (only for non-whitelisted)
-    if src_ip not in WHITELIST:
-        connection_history[src_ip].append((current_time, dst_ip, dst_port))
-    
-    # Count unique ports scanned
-    recent_connections = connection_history.get(src_ip, [])
-    unique_ports = set(conn[2] for conn in recent_connections)
-    unique_dests = set(conn[1] for conn in recent_connections)
+    cleanup_tracking_state(current_time)
+
+    # Track per source/destination/protocol flow to reduce broad false positives.
+    flow_key = (src_ip, dst_ip, protocol)
+    connection_history[flow_key].append((current_time, dst_port, flags_info))
+
+    recent_connections = connection_history.get(flow_key, [])
+    unique_ports = {event[1] for event in recent_connections if event[1]}
+    syn_only_count = sum(1 for event in recent_connections if event[2] == "SYN")
     
     alerts = []
     confidence = 0
     
     # Rule 1: MASSIVE Port Scan (50+ unique ports in 5 seconds)
     if len(unique_ports) >= SCAN_THRESHOLD:
-        alerts.append(f"Port scan: {len(unique_ports)} unique ports in {TIME_WINDOW}s")
-        blocked_ips.add(src_ip)
+        alerts.append(
+            f"Port scan against {dst_ip}: {len(unique_ports)} unique ports in {TIME_WINDOW}s"
+        )
+        blocked_ips[src_ip] = current_time + BLOCK_TTL
         confidence = 95
+
+    # Many SYN-only attempts to the same destination within the window is suspicious.
+    if protocol == "TCP" and syn_only_count >= SCAN_THRESHOLD:
+        alerts.append(
+            f"SYN sweep against {dst_ip}: {syn_only_count} connection attempts in {TIME_WINDOW}s"
+        )
+        blocked_ips[src_ip] = current_time + BLOCK_TTL
+        confidence = max(confidence, 96)
     
     # Rule 2: NULL Scan (no flags - definite attack)
     if protocol == "TCP" and flags_info == "NULL":
@@ -127,7 +150,8 @@ def detect_attack(src_ip, dst_ip, dst_port, protocol, flags_info):
     
     # Rule 5: Blocked IP continuing
     if src_ip in blocked_ips:
-        alerts.append("Repeated traffic from blocked source")
+        remaining_seconds = int(max(0, blocked_ips[src_ip] - current_time))
+        alerts.append(f"Repeated traffic from temporarily blocked source ({remaining_seconds}s left)")
         confidence = 100
 
     return alerts, confidence
@@ -228,6 +252,7 @@ def database_worker():
 # --- Main Execution ---
 if __name__ == "__main__":
     print(f"[*] Detection Threshold: {SCAN_THRESHOLD}+ ports in {TIME_WINDOW}s")
+    print(f"[*] Temporary block TTL: {BLOCK_TTL}s")
     print("[*] Whitelisted: DNS (1.1.1.1, 8.8.8.8), Multicast, Broadcast")
     print("[*] Only detects: NULL scans, XMAS scans, FIN scans, massive port scans")
     print("[*] Confidence required: 90%+\n")

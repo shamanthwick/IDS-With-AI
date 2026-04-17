@@ -182,6 +182,39 @@ http://127.0.0.1:5000
 
 ---
 
+## 🚀 Additional Datasets & Future Improvements
+
+To enhance the robustness of this IDS, future iterations can incorporate more modern and diverse datasets:
+
+### 1. CSE-CIC-IDS2018
+A large-scale dataset created by the Canadian Institute for Cybersecurity (CIC) representing modern network traffic environments.
+- **Key Features:**
+    - Capture period of 10 days with realistic background traffic.
+    - Extensive feature set (80+ network flow features).
+    - Large volume of data (terabytes of raw traffic).
+- **Types of Attacks:** Brute Force, DoS, DDoS, Heartbleed, Botnet, Infiltration, and Web Attacks.
+- **Why it's Modern:** It captures much newer attack vectors and more complex network topologies compared to UNSW-NB15.
+
+### 2. ToN-IoT
+A heterogeneous dataset collecting data from Telemetry, Operating Systems, and Network (ToN) sensors in an IoT/IIoT environment.
+- **Key Features:**
+    - Multi-layered data including Network traffic, IoT telemetry, and OS logs.
+    - Realistic Industrial IoT (IIoT) environment simulation.
+    - High-dimensional and diverse feature sets.
+- **Types of Attacks:** DoS, DDoS, Ransomware, Backdoor, Injection, XSS, Scanning, and MitM.
+- **Why it's Modern:** Specifically designed for the IoT era, addressing vulnerabilities in smart devices that traditional datasets like UNSW-NB15 overlook.
+
+### 3. BoT-IoT
+A dataset created in a realistic network environment specifically to capture various botnet attack scenarios.
+- **Key Features:**
+    - High-density Botnet-specific traffic patterns.
+    - Includes 5% sub-sampled versions for efficient research and training.
+    - Detailed per-packet and per-flow statistical metrics.
+- **Types of Attacks:** DDoS, DoS, OS Fingerprinting, Service Discovery, Keylogging, and Data Exfiltration.
+- **Why it's Modern:** Provides a much more specialized and deep focus on botnet behaviors, which have evolved significantly since the release of earlier datasets.
+
+---
+
 ## 📈 Model Performance
 
 ```
